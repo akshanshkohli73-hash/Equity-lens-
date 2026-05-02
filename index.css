@@ -1,0 +1,178 @@
+import React from 'react';
+import {
+  ResponsiveContainer,
+  ComposedChart,
+  Line,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  Legend,
+  Brush,
+} from 'recharts';
+import { StockDataPoint } from '../utils/simulationData';
+
+interface StockChartProps {
+  data: StockDataPoint[];
+  ticker: string;
+  showEma20: boolean;
+  showEma50: boolean;
+  showVolume: boolean;
+  showRsi: boolean;
+}
+
+export const StockChart: React.FC<StockChartProps> = ({
+  data,
+  ticker,
+  showEma20,
+  showEma50,
+  showVolume,
+  showRsi,
+}) => {
+  // Format prices
+  const formatPrice = (value: number) => `$${value.toFixed(2)}`;
+
+  const CustomTooltip = ({ active, payload, label }: any) => {
+    if (active && payload && payload.length) {
+      return (
+        <div className="bg-slate-900 border border-slate-800 p-3 rounded-lg shadow-lg text-xs font-sans">
+          <p className="font-semibold text-slate-300 mb-1">{label}</p>
+          {payload.map((entry: any, index: number) => (
+            <p key={index} style={{ color: entry.color }} className="flex justify-between gap-4 py-0.5">
+              <span>{entry.name}:</span>
+              <span className="font-bold">
+                {entry.name === 'Volume' ? entry.value.toLocaleString() : formatPrice(entry.value)}
+              </span>
+            </p>
+          ))}
+        </div>
+      );
+    }
+    return null;
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Price Chart */}
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl">
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="font-bold text-slate-100 flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-400 text-sm">{ticker}</span>
+            <span className="text-sm text-slate-400 font-normal">Price History</span>
+          </h3>
+          <div className="flex flex-wrap gap-2 text-xxs font-semibold">
+            {showEma20 && <span className="text-orange-400 border border-orange-400/20 px-2 py-0.5 rounded bg-orange-400/5">EMA 20</span>}
+            {showEma50 && <span className="text-indigo-400 border border-indigo-400/20 px-2 py-0.5 rounded bg-indigo-400/5">EMA 50</span>}
+            {showVolume && <span className="text-teal-400 border border-teal-400/20 px-2 py-0.5 rounded bg-teal-400/5">Volume</span>}
+          </div>
+        </div>
+
+        <div className="h-[300px] w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+              <XAxis dataKey="date" tick={{ fill: '#64748b', fontSize: 10 }} minTickGap={40} />
+              <YAxis
+                domain={['auto', 'auto']}
+                tick={{ fill: '#64748b', fontSize: 10 }}
+                tickFormatter={formatPrice}
+                orientation="right"
+              />
+              <Tooltip content={<CustomTooltip />} />
+              <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '11px', color: '#94a3b8' }} />
+
+              <Line
+                type="monotone"
+                dataKey="close"
+                name={`${ticker} Close`}
+                stroke="#6366f1"
+                strokeWidth={2}
+                dot={false}
+              />
+
+              {showEma20 && (
+                <Line
+                  type="monotone"
+                  dataKey="ema20"
+                  name="EMA 20"
+                  stroke="#fb923c"
+                  strokeWidth={1.5}
+                  dot={false}
+                />
+              )}
+
+              {showEma50 && (
+                <Line
+                  type="monotone"
+                  dataKey="ema50"
+                  name="EMA 50"
+                  stroke="#818cf8"
+                  strokeWidth={1.5}
+                  dot={false}
+                />
+              )}
+
+              {showVolume && (
+                <Bar
+                  yAxisId="volume"
+                  dataKey="volume"
+                  name="Volume"
+                  fill="rgba(45, 212, 191, 0.15)"
+                  stroke="rgba(45, 212, 191, 0.4)"
+                />
+              )}
+              {showVolume && (
+                <YAxis
+                  yAxisId="volume"
+                  orientation="left"
+                  tick={false}
+                  axisLine={false}
+                  domain={[0, (dataMax) => dataMax * 5]}
+                />
+              )}
+              
+              <Brush dataKey="date" height={20} stroke="#334155" fill="#0f172a" />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* RSI Chart */}
+      {showRsi && (
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl">
+          <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center justify-between">
+            <span>RSI (Relative Strength Index)</span>
+            <span className="text-xxs font-normal normal-case text-slate-500">Overbought &gt; 70 | Oversold &lt; 30</span>
+          </h4>
+          <div className="h-[120px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <XAxis dataKey="date" hide />
+                <YAxis
+                  domain={[0, 100]}
+                  ticks={[30, 50, 70]}
+                  tick={{ fill: '#64748b', fontSize: 10 }}
+                  orientation="right"
+                />
+                <Tooltip content={<CustomTooltip />} />
+                
+                {/* Reference zones */}
+                <Line
+                  type="monotone"
+                  dataKey="rsi"
+                  name="RSI"
+                  stroke="#f43f5e"
+                  strokeWidth={1.5}
+                  dot={false}
+                />
+
+                {/* Constant lines at 30 and 70 */}
+                <Line type="monotone" dataKey={() => 70} stroke="rgba(244, 63, 94, 0.3)" strokeDasharray="3 3" dot={false} />
+                <Line type="monotone" dataKey={() => 30} stroke="rgba(244, 63, 94, 0.3)" strokeDasharray="3 3" dot={false} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
